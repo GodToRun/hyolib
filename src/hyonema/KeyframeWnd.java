@@ -498,8 +498,12 @@ public class KeyframeWnd extends Thread implements KeyListener, MouseMotionListe
 				k.time = Math.max(0, k.time + sxToTime(dx+40)-indicator);
 			
 			// recalculate length
-			for (int i = 0; i < engine.current.keyrows(); i++)
-				engine.current.get(i).calcLength();
+			for (int i = 0; i < engine.current.keyrows(); i++) {
+				KeyRow row = engine.current.get(i);
+				if (!java.util.Collections.disjoint(row.keyframes, engine.selectedKeyframes))
+					row.keyframes.sort(java.util.Comparator.comparingDouble(key -> key.time));
+				row.calcLength();
+			}
 			
 			refreshGraphics();
 		}
