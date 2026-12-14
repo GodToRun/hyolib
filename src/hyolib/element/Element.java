@@ -5,6 +5,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
 
+import Jama.Matrix;
 import hyolib.Constants;
 import hyolib.Engine;
 import hyolib.TRS;
@@ -134,21 +135,45 @@ public class Element implements Serializable {
 		this.texW = texture.w;
 		this.texH = texture.h;
 	}
+	// Engine.rotate applies Z, then Y, then X to column vectors.
+	private static Matrix rotationMatrix(Vector3d angles) {
+		double cx = Math.cos(angles.getX()), sx = Math.sin(angles.getX());
+		double cy = Math.cos(angles.getY()), sy = Math.sin(angles.getY());
+		double cz = Math.cos(angles.getZ()), sz = Math.sin(angles.getZ());
+		return new Matrix(new double[][] {
+			{cy*cz, -cy*sz, sy},
+			{cx*sz + sx*sy*cz, cx*cz - sx*sy*sz, -sx*cy},
+			{sx*sz - cx*sy*cz, sx*cz + cx*sy*sz, cx*cy}
+		});
+	}
+
+	private static Vector3d rotationAngles(Matrix m) {
+		double cy = Math.hypot(m.get(0, 0), m.get(0, 1));
+		double y = Math.atan2(m.get(0, 2), cy);
+		if (cy < 1e-10) {
+			// At +/- 90 degrees around Y, fold the remaining rotation into X.
+			return new Vector3d(Math.atan2(m.get(2, 1), m.get(1, 1)), y, 0);
+		}
+		return new Vector3d(Math.atan2(-m.get(1, 2), m.get(2, 2)), y,
+				Math.atan2(-m.get(0, 1), m.get(0, 0)));
+	}
+
 	public TRS localToWorld() {
 		TRS trs = new TRS();
 		Vector3d rpos = getPos().c();
-		Vector3d rrot = getRot().c();
 		Vector3d rs = getScale().c();
-		for (Element ele : parS) {
-			//Vector3d center = Vector3d.from(curTransform);
-			// I can't ensure if this is right code
-			rpos = Vector3d.multiply(ele.getScale(), rpos);
-			rpos = Vector3d.add(ele.getPos(), Vector3d.from(Engine.rotate(rpos/*ele.getPos()*/, rpos, ele.getRot())));
-			rrot = Vector3d.add(rrot, ele.getRot());
+		Matrix rotation = parS.isEmpty() ? null : rotationMatrix(getRot());
+		// parS stores the root first. Transform the local offset from the nearest parent up.
+		for (int i = parS.size() - 1; i >= 0; i--) {
+			Element ele = parS.get(i);
+			Matrix parentRotation = rotationMatrix(ele.getRot());
+			Vector3d offset = Vector3d.multiply(ele.getScale(), rpos);
+			rpos = Vector3d.add(ele.getPos(), Vector3d.from(parentRotation.times(offset.to())));
+			rotation = parentRotation.times(rotation);
 			rs = Vector3d.multiply(rs, ele.getScale());
 		}
 		trs.p = rpos;
-		trs.r = rrot;
+		trs.r = rotation == null ? getRot().c() : rotationAngles(rotation);
 		trs.s = rs;
 		return trs;
 	}
