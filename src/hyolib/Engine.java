@@ -178,22 +178,25 @@ public class Engine {
 		}
 		return new Texture(new int[] {}, 0, 0);
 	}
+	private static double rowDot(Matrix m, int row, double x, double y, double z) {
+		return m.get(row, 0)*x + m.get(row, 1)*y + m.get(row, 2)*z;
+	}
+
 	public static Matrix rotate(Vector3d pivot, Vector3d pv, Matrix rotXY, Matrix rotXZ, Matrix rotYZ) {
-		Matrix pos = new Matrix(new double[][] {
-			{pv.getX()-pivot.getX()},
-			{pv.getY()-pivot.getY()},
-			{pv.getZ()-pivot.getZ()}
-		});
-		Matrix result = rotYZ.times(rotXZ.times(rotXY.times(pos)));
-		/*for (int r = 0; r < 2; r++) {
-			for (int c = 0; c < 1; c++) {
-				System.out.print(result.get(r, c)+ " ");
-			}
-			System.out.println();
-		}*/
-		result.set(0, 0, result.get(0, 0)+pivot.getX());
-		result.set(1, 0, result.get(1, 0)+pivot.getY());
-		result.set(2, 0, result.get(2, 0)+pivot.getZ());
+		double x = pv.getX() - pivot.getX();
+		double y = pv.getY() - pivot.getY();
+		double z = pv.getZ() - pivot.getZ();
+		double x1 = rowDot(rotXY, 0, x, y, z);
+		double y1 = rowDot(rotXY, 1, x, y, z);
+		double z1 = rowDot(rotXY, 2, x, y, z);
+		double x2 = rowDot(rotXZ, 0, x1, y1, z1);
+		double y2 = rowDot(rotXZ, 1, x1, y1, z1);
+		double z2 = rowDot(rotXZ, 2, x1, y1, z1);
+
+		Matrix result = new Matrix(3, 1);
+		result.set(0, 0, rowDot(rotYZ, 0, x2, y2, z2) + pivot.getX());
+		result.set(1, 0, rowDot(rotYZ, 1, x2, y2, z2) + pivot.getY());
+		result.set(2, 0, rowDot(rotYZ, 2, x2, y2, z2) + pivot.getZ());
 		return result;
 	}
 	public static Matrix rotate(Vector3d pivot, Vector3d pv, Vector3d theta) {
@@ -208,23 +211,21 @@ public class Engine {
 		
 		double sinTy = Math.sin(ty);
 		double cosTy = Math.cos(ty);
-		Matrix rotXY = new Matrix(new double[][] {
-			{cosTz, -sinTz,0},
-			{sinTz, cosTz, 0},
-			{0,              0,          1}
-		});
-		Matrix rotXZ = new Matrix(new double[][] {
-			{cosTy, 0, sinTy},
-			{0,            1,            0},
-			{-sinTy,0, cosTy}
-		});
-		Matrix rotYZ = new Matrix(new double[][] {
-			{1,               0,         0},
-			{0, cosTx,-sinTx},
-			{0, sinTx, cosTx}
-		});
-		
-		return rotate(pivot, pv, rotXY, rotXZ, rotYZ);
+
+		// Rotate about the pivot in Z, Y, X order.
+		double x = pv.getX() - pivot.getX();
+		double y = pv.getY() - pivot.getY();
+		double z = pv.getZ() - pivot.getZ();
+		double x1 = cosTz*x - sinTz*y;
+		double y1 = sinTz*x + cosTz*y;
+		double x2 = cosTy*x1 + sinTy*z;
+		double z2 = -sinTy*x1 + cosTy*z;
+
+		Matrix result = new Matrix(3, 1);
+		result.set(0, 0, x2 + pivot.getX());
+		result.set(1, 0, cosTx*y1 - sinTx*z2 + pivot.getY());
+		result.set(2, 0, sinTx*y1 + cosTx*z2 + pivot.getZ());
+		return result;
 	}
 	public Vector3d project(Vector3d v) {
 		Vector3d rot = Vector3d.multiply(v, scale);
