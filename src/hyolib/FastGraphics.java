@@ -115,7 +115,6 @@ public class FastGraphics {
                     // depth
                     double zv = aZ*x + zRow;
                     if (zv < depth[idx]) {
-                        depth[idx] = (float)zv;
                         // lighting
                         double lv = aL*x + lRow;
                         double sv = aS*x + sRow;
@@ -137,20 +136,18 @@ public class FastGraphics {
                 		double greenN = (nclr & 0x0000ff00) >> 8;
                 		double blueN =   nclr & 0x000000ff;
                 		
-                		int alpha =     (clr & 0xff000000) >> 24;
-                		int alphaP =     (clr & 0xff000000) >>> 24;
-                		if (alphaP >= 250) {
-                			depth[idx] = (float)zv;
-                		}
+                		int alpha = clr >>> 24;
                 		
                 		// normal mapping
                 		
                 		int ni = Math.min(255, (int)(redN + greenN + blueN) / 1);
                         si = (int)((double)si * (double)(ni-20) / 235D + (ni-255) / 16D);
                 		
-                		//alpha = 255;
-                		if (alphaP >= 100)
-                			pixels[idx] = packARGB(alpha, Math.min(255, Math.max(0, si+(int)(red*lv))), Math.min(255, Math.max(0, si+(int)(green*lv))), Math.min(255, Math.max(0, si+(int)(blue*lv))));
+                		// Discarded texels must leave both buffers untouched.
+                        if (alpha >= 100) {
+                            depth[idx] = (float)zv;
+                            pixels[idx] = packARGB(alpha, Math.min(255, Math.max(0, si+(int)(red*lv))), Math.min(255, Math.max(0, si+(int)(green*lv))), Math.min(255, Math.max(0, si+(int)(blue*lv))));
+                        }
                     }
                 }
                 // x→x+1 시 엣지 함수 증분
